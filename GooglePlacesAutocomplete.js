@@ -162,6 +162,7 @@ export const GooglePlacesAutocomplete = forwardRef((props, ref) => {
   const queryString = useMemo(() => JSON.stringify(query), [query]);
 
   const [stateText, setStateText] = useState('');
+  const [skipCache, setSkipCache] = useState(false);
   const [dataSource, setDataSource] = useState([]);
   const [listViewDisplayed, setListViewDisplayed] = useState(
     listViewDisplayedProp === 'auto' ? false : listViewDisplayedProp,
@@ -463,11 +464,34 @@ export const GooglePlacesAutocomplete = forwardRef((props, ref) => {
     ],
   );
 
+  const skip_cache =
+    props.requestUrl &&
+    props.requestUrl.headers &&
+    props.requestUrl.headers['skip-cache'] === 'true';
+
   const _request = (text) => {
     _abortRequests();
 
     if (!url) {
       return;
+    }
+
+    if (
+      !skip_cache &&
+      props.filterPredefinedPlaces &&
+      Array.isArray(props.predefinedPlaces) &&
+      props.predefinedPlaces.length > 0 &&
+      text &&
+      text.length > 0
+    ) {
+      const lStr = text.trim().toLowerCase();
+      const results = props.predefinedPlaces?.filter?.((a) =>
+        a.description?.trim?.()?.toLowerCase?.()?.includes?.(lStr),
+      );
+      if (results.length > 0) {
+        setDataSource(buildRowsFromResults(results));
+        return;
+      }
     }
 
     if (supportedPlatform() && text && text.length >= minLength) {
@@ -1208,6 +1232,28 @@ export const GooglePlacesAutocomplete = forwardRef((props, ref) => {
       )}
       {props.inbetweenCompo}
       {_getFlatList()}
+      {!skip_cache && listViewDisplayed === true && stateText ? (
+        <Pressable
+          android_ripple={{ color: '#ccc' }}
+          style={{
+            paddingVertical: 10,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: '#f2f2f2',
+            borderRadius: 8,
+          }}
+          onPress={() => {
+            props.requestUrl.headers = {
+              ...props.requestUrl.headers,
+              'skip-cache': !skipCache ? 'true' : 'false',
+            };
+            setSkipCache(!skipCache);
+            _handleChangeText(stateText);
+          }}
+        >
+          <Text>Can't find your address? Tap here to load more</Text>
+        </Pressable>
+      ) : null}
       {props.children}
     </View>
   );
